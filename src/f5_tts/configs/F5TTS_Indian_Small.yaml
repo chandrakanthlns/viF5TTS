@@ -1,0 +1,72 @@
+hydra:
+  run:
+    dir: ckpts/${model.name}_${model.mel_spec.mel_spec_type}_${model.tokenizer}_${datasets.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}
+
+# Indian Language TTS - Small Model Configuration
+# Suitable for limited GPU memory or faster training
+# Supports all Indian languages via the 'language' parameter
+
+datasets:
+  name: Indian_Small
+  batch_size_per_gpu: 19200  # Smaller batch size for limited memory
+  batch_size_type: frame
+  max_samples: 32  # Reduced for small model
+  num_workers: 8
+  language: hi  # Change to: ta, te, kn, bn, mr, gu, ml, pa, or
+
+optim:
+  epochs: 30  # More epochs for smaller model
+  learning_rate: 1.0e-4  # Slightly higher LR for smaller model
+  num_warmup_updates: 10000
+  grad_accumulation_steps: 2  # Effective batch size = batch_size * grad_accum
+  max_grad_norm: 1.0
+  bnb_optimizer: False
+
+model:
+  name: F5TTS_Indian_Small
+  tokenizer: custom
+  tokenizer_path: null
+  backbone: DiT
+  arch:
+    dim: 768  # Reduced from 1024
+    depth: 12  # Reduced from 22
+    heads: 12  # Reduced from 16
+    ff_mult: 2
+    text_dim: 384  # Reduced from 512
+    text_mask_padding: False
+    conv_layers: 3  # Reduced from 4
+    pe_attn_head: 1
+    checkpoint_activations: True  # Enable for memory savings
+  mel_spec:
+    target_sample_rate: 24000
+    n_mel_channels: 100
+    hop_length: 256
+    win_length: 1024
+    n_fft: 1024
+    mel_spec_type: vocos
+  vocoder:
+    is_local: False
+    local_path: null
+  duration_predictor:
+    enabled: True
+    in_channels: 128  # Reduced from 192
+    filter_channels: 192  # Reduced from 256
+    kernel_size: 3
+    p_dropout: 0.5
+    gin_channels: 0
+
+ckpts:
+  logger: wandb
+  log_samples: True
+  save_per_updates: 25000  # More frequent saves for smaller model
+  keep_last_n_checkpoints: 3
+  last_per_updates: 2500
+  save_dir: ckpts/${model.name}_${model.mel_spec.mel_spec_type}_${model.tokenizer}_${datasets.name}
+
+training:
+  duration_focus_updates: 8000  # Reduced for smaller model
+  initial_duration_weight: 0.5
+  target_duration_weight: 0.1
+  duration_decay_epochs: 8
+  alignment_algorithm: window
+  viterbi_start_epoch: 2

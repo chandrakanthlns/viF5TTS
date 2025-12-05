@@ -1,0 +1,77 @@
+hydra:
+  run:
+    dir: ckpts/${model.name}_${model.mel_spec.mel_spec_type}_${model.tokenizer}_${datasets.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}
+
+# Indian Language TTS Configuration
+# Supports: Hindi (hi), Tamil (ta), Telugu (te), Kannada (kn), Bengali (bn),
+#           Marathi (mr), Gujarati (gu), Malayalam (ml), Punjabi (pa), Odia (or)
+
+datasets:
+  name: Indian_Hindi  # Change to your dataset name (e.g., Indian_Tamil, Indian_Telugu)
+  batch_size_per_gpu: 38400  # Adjust based on your GPU memory
+  batch_size_type: frame  # frame | sample
+  max_samples: 64  # max sequences per batch
+  num_workers: 16
+  language: hi  # Language code: hi, ta, te, kn, bn, mr, gu, ml, pa, or
+
+optim:
+  epochs: 20
+  learning_rate: 7.5e-5
+  num_warmup_updates: 20000
+  grad_accumulation_steps: 1
+  max_grad_norm: 1.0
+  bnb_optimizer: False
+
+model:
+  name: F5TTS_Indian_Base
+  tokenizer: custom  # Use custom tokenizer for phoneme-based Indian languages
+  tokenizer_path: null  # Will be auto-detected from dataset directory
+  backbone: DiT
+  arch:
+    dim: 1024
+    depth: 22
+    heads: 16
+    ff_mult: 2
+    text_dim: 512
+    text_mask_padding: False
+    conv_layers: 4
+    pe_attn_head: 1
+    checkpoint_activations: False
+  mel_spec:
+    target_sample_rate: 24000
+    n_mel_channels: 100
+    hop_length: 256
+    win_length: 1024
+    n_fft: 1024
+    mel_spec_type: vocos  # vocos | bigvgan
+  vocoder:
+    is_local: False
+    local_path: null
+  # Duration predictor settings
+  duration_predictor:
+    enabled: True
+    in_channels: 192
+    filter_channels: 256
+    kernel_size: 3
+    p_dropout: 0.5
+    gin_channels: 0  # Speaker conditioning (0 = disabled)
+
+ckpts:
+  logger: wandb  # wandb | tensorboard | null
+  log_samples: True
+  save_per_updates: 50000
+  keep_last_n_checkpoints: 5
+  last_per_updates: 5000
+  save_dir: ckpts/${model.name}_${model.mel_spec.mel_spec_type}_${model.tokenizer}_${datasets.name}
+
+# Training phases for duration predictor
+training:
+  # Phase 1: Focus on duration predictor
+  duration_focus_updates: 12000
+  initial_duration_weight: 0.5
+  # Phase 2: Full model training
+  target_duration_weight: 0.1
+  duration_decay_epochs: 10
+  # Alignment settings
+  alignment_algorithm: window  # window | viterbi | progressive
+  viterbi_start_epoch: 3

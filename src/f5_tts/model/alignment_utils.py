@@ -7,21 +7,59 @@ from viphoneme import vi2IPA
 from tqdm import tqdm
 import math
 
-def text_to_phonemes(text):
+# Import Indian language support
+from f5_tts.model.indian_phoneme_processor import (
+    IndianPhonemeProcessor,
+    INDIAN_LANGUAGES,
+    text_to_phonemes_indian,
+)
+from f5_tts.model.indian_text_normalizer import (
+    IndianTextNormalizer,
+    normalize_indian_text,
+)
+
+# Supported languages
+SUPPORTED_LANGUAGES = {
+    'vi': 'vietnamese',
+    'vietnamese': 'vietnamese',
+    # Indian languages
+    'hi': 'hindi', 'hindi': 'hindi',
+    'ta': 'tamil', 'tamil': 'tamil',
+    'te': 'telugu', 'telugu': 'telugu',
+    'kn': 'kannada', 'kannada': 'kannada',
+    'bn': 'bengali', 'bengali': 'bengali',
+    'mr': 'marathi', 'marathi': 'marathi',
+    'gu': 'gujarati', 'gujarati': 'gujarati',
+    'ml': 'malayalam', 'malayalam': 'malayalam',
+    'pa': 'punjabi', 'punjabi': 'punjabi',
+    'or': 'odia', 'odia': 'odia', 'oriya': 'odia',
+}
+
+
+def text_to_phonemes(text, language='vi'):
     """
-    Convert Vietnamese text to IPA phonemes using viphoneme.
-    Improved handling of edge cases and different input types.
-    
+    Convert text to IPA phonemes.
+    Supports Vietnamese (using viphoneme) and Indian languages (using espeak-ng).
+
     Args:
         text: String or list of strings/lists to convert
-        
+        language: Language code ('vi' for Vietnamese, or Indian language codes)
+
     Returns:
         List of phoneme sequences
     """
+    # Normalize language code
+    lang = language.lower()
+
+    # Check if it's an Indian language
+    if lang in INDIAN_LANGUAGES:
+        return text_to_phonemes_indian_wrapper(text, lang)
+
+    # Default: Vietnamese
     # Handle different input types
     if isinstance(text, list):
         result = []
-        for t in tqdm(text):
+        for t in tqdm(text, desc="Converting to phonemes (vi)"):
             # Handle case where t is itself a list
             if isinstance(t, list):
                 # Convert nested list to string
@@ -34,14 +72,71 @@ def text_to_phonemes(text):
     # Single string case
     return vi2IPA(str(text).strip().split(" "))
 
+
+def text_to_phonemes_indian_wrapper(text, language='hi'):
+    """
+    Wrapper function for Indian language phoneme conversion.
+    Handles text normalization before phoneme conversion.
+
+    Args:
+        text: String or list of strings to convert
+        language: Indian language code
+
+    Returns:
+        List of phoneme sequences
+    """
+    # Initialize processors
+    normalizer = IndianTextNormalizer(language=language)
+    phoneme_processor = IndianPhonemeProcessor(language=language)
+
+    # Handle single string
+    if isinstance(text, str):
+        normalized = normalizer.normalize(text)
+        return phoneme_processor.text_to_phonemes(normalized)
+
+    # Handle list of texts
+    normalized_texts = [normalizer.normalize(t) if isinstance(t, str)
+                       else normalizer.normalize(' '.join(str(item) for item in t if item))
+                       for t in text]
+
+    return phoneme_processor.text_to_phonemes(normalized_texts)
+
+
 from phonemizer import phonemize
-def text_to_phonemes_espeak(text_input):
+def text_to_phonemes_espeak(text_input, language='vi'):
+    """
+    Convert text to phonemes using espeak-ng backend.
+    Supports Vietnamese and all Indian languages.
+
+    Args:
+        text_input: String or list of strings to convert
+        language: Language code (vi, hi, ta, te, kn, bn, mr, gu, ml, pa, or)
+
+    Returns:
+        List of phoneme sequences
+    """
+    # Map language codes to espeak language codes
+    espeak_lang_map = {
+        'vi': 'vi',
+        'hi': 'hi', 'hindi': 'hi',
+        'ta': 'ta', 'tamil': 'ta',
+        'te': 'te', 'telugu': 'te',
+        'kn': 'kn', 'kannada': 'kn',
+        'bn': 'bn', 'bengali': 'bn',
+        'mr': 'mr', 'marathi': 'mr',
+        'gu': 'gu', 'gujarati': 'gu',
+        'ml': 'ml', 'malayalam': 'ml',
+        'pa': 'pa', 'punjabi': 'pa',
+        'or': 'or', 'odia': 'or', 'oriya': 'or',
+    }
+
+    espeak_lang = espeak_lang_map.get(language.lower(), 'vi')
 
     phoneme_seq = []
-    # Step 1: Convert text to phonemes using phonemizer instead of viphoneme
+    # Step 1: Convert text to phonemes using phonemizer
     if isinstance(text_input, str):
         # Phonemize text with espeak
-        phoneme_seq = phonemize(str(text_input), language="vi").strip().split(" ")
+        phoneme_seq = phonemize(str(text_input), language=espeak_lang).strip().split(" ")
         # Make it a list of lists for batch processing
         phoneme_seq = [phoneme_seq]
     elif isinstance(text_input, list):
@@ -49,12 +144,12 @@ def text_to_phonemes_espeak(text_input):
         phoneme_seq = []
         for text in text_input:
             if text:
-                phoneme_seq.append(phonemize(str(text), language="vi").strip().split(" "))
+                phoneme_seq.append(phonemize(str(text), language=espeak_lang).strip().split(" "))
             else:
                 phoneme_seq.append([])
     else:
         raise ValueError(f"Unsupported input type: {type(text_input)}")
-        
+
     return phoneme_seq
     
 def phoneme_to_indices(phoneme_seq, phoneme_map=None):

@@ -296,3 +296,55 @@ def repetition_found(text, length=2, tolerance=10):
         if count > tolerance:
             return True
     return False
+
+
+# Indian language text conversion
+
+def convert_indian_text_to_phonemes(text_list, language='hi'):
+    """
+    Convert Indian language text to phoneme sequences.
+
+    Supports: Hindi (hi), Tamil (ta), Telugu (te), Kannada (kn), Bengali (bn),
+              Marathi (mr), Gujarati (gu), Malayalam (ml), Punjabi (pa), Odia (or)
+
+    Args:
+        text_list: List of text strings to convert
+        language: Language code (default: 'hi' for Hindi)
+
+    Returns:
+        List of phoneme sequences (as lists of phoneme strings)
+    """
+    try:
+        from f5_tts.model.indian_phoneme_processor import IndianPhonemeProcessor
+        from f5_tts.model.indian_text_normalizer import IndianTextNormalizer
+    except ImportError as e:
+        raise ImportError(f"Indian language support not available: {e}")
+
+    normalizer = IndianTextNormalizer(language=language)
+    processor = IndianPhonemeProcessor(language=language)
+
+    final_text_list = []
+
+    for text in text_list:
+        # Normalize text
+        normalized = normalizer.normalize(text)
+        # Convert to phonemes
+        phonemes = processor.text_to_phonemes(normalized)
+        # phonemes is already a list of phoneme strings
+        final_text_list.append(phonemes)
+
+    return final_text_list
+
+
+def get_indian_tokenizer(dataset_name, language='hi'):
+    """
+    Get tokenizer for Indian language dataset.
+
+    Args:
+        dataset_name: Name or path of the dataset
+        language: Language code
+
+    Returns:
+        Tuple of (vocab_char_map, vocab_size)
+    """
+    return get_tokenizer(dataset_name, tokenizer_type="custom")
